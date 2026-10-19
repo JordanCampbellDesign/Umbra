@@ -339,7 +339,9 @@ final class AppState: ObservableObject {
             let others = displays.filter { $0.id != keep?.id }
             let turnOn = others.allSatisfy(\.blackedOut)
             others.forEach { setBlackOut($0, !turnOn) }
-        case .blackOutRestore: displays.filter(\.blackedOut).forEach { setBlackOut($0, false) }
+        case .blackOutRestore:
+            displays.filter(\.blackedOut).forEach { setBlackOut($0, false) }
+            restoreStaleBlackOuts()
         case .faceLight: toggleFaceLight()
         case .nightMode: NightMode.shared.toggle()
         case .cleaningMode: CleaningMode.shared.start()
@@ -415,7 +417,7 @@ final class AppState: ObservableObject {
     @discardableResult
     func setBlackOut(_ d: Display, _ on: Bool, method: BlackOutMethod? = nil) -> Bool {
         guard d.blackedOut != on else { return true }
-        let m = method ?? settings.blackOutMethod
+        let m = on ? (method ?? settings.blackOutMethod) : (d.blackOutMethod ?? method ?? settings.blackOutMethod)
         if on, activeCount <= 1, m != .ddcPower {
             OSD.shared.showText("Can't turn off the last display", symbol: "exclamationmark.triangle")
             return false
@@ -425,7 +427,12 @@ final class AppState: ObservableObject {
         switch m {
         case .disconnect:
             ok = setEnabled(d.id, !on)
-            if !ok { return setBlackOut(d, on, method: .soft) }
+            if !ok, on { return setBlackOut(d, on, method: .soft) }
+            // Keep the display marked off and saved, so the menu and the next launch can try again.
+            if !ok {
+                OSD.shared.showText("Couldn't turn \(d.name) back on", symbol: "exclamationmark.triangle")
+                return false
+            }
         case .soft:
             var cfg: CGDisplayConfigRef?
             CGBeginDisplayConfiguration(&cfg)
@@ -437,6 +444,7 @@ final class AppState: ObservableObject {
             d.powerOff(on)
         }
         d.blackedOut = on
+        d.blackOutMethod = on ? m : nil
         d.applyGamma()
         if !on { d.applyAll() }
         var saved = Set(settings.blackedOut)
@@ -456,15 +464,26 @@ final class AppState: ObservableObject {
     }
 
     /// If the app quit or crashed with displays off, bring them back at launch.
-    private func restoreStaleBlackOuts() {
-        for id in settings.blackedOut {
+    /// A disconnected display is invisible to macOS, so its saved ID is the only way back to it.
+    /// Keep each ID saved until the display is online again, and retry a few times.
+    private func restoreStaleBlackOuts(attempt: Int = 0) {
+        let stale = settings.blackedOut.filter { id in !displays.contains { $0.id == id && $0.blackedOut } }
+        guard !stale.isEmpty else { return }
+        for id in stale {
             _ = setEnabled(id, true)
             var cfg: CGDisplayConfigRef?
             CGBeginDisplayConfiguration(&cfg)
             CGConfigureDisplayMirrorOfDisplay(cfg, id, kCGNullDirectDisplay)
             CGCompleteDisplayConfiguration(cfg, .forSession)
         }
-        settings.blackedOut = []
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self else { return }
+            let back = Set(stale.filter { CGDisplayIsOnline($0) != 0 })
+            self.settings.blackedOut.removeAll { back.contains($0) }
+            if attempt < 4, self.settings.blackedOut.contains(where: stale.contains) {
+                self.restoreStaleBlackOuts(attempt: attempt + 1)
+            }
+        }
     }
 
     // MARK: Auto BlackOut

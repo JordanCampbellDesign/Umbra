@@ -22,6 +22,8 @@ final class Display: ObservableObject, Identifiable {
     @Published var name: String
     @Published var config: DisplayConfig { didSet { if config != oldValue { save() } } }
     @Published var blackedOut = false
+    /// The BlackOut method that turned this display off, so the same method turns it back on.
+    var blackOutMethod: BlackOutMethod?
     /// Set by Away mode while the screens are turned black.
     var awayBlack = false
     @Published var inputSource: UInt16?

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- BlackOut: a monitor that Umbra disconnected now comes back after Umbra quits, crashes or updates. Before, Umbra could forget the monitor at launch, and macOS could not find it either. Umbra now keeps the monitor on its list until the monitor is back online, and retries for about 10 seconds at launch. "Turn all displays back on" also tries again.
+- BlackOut: a display turns back on with the same method that turned it off. Before, a monitor put in standby with the DDC power hotkey could stay in standby when you turned it on from the menu.
+
 ## 1.0.5
 
 - Sync mode: if macOS "Automatically adjust brightness" is on, the menu and Settings > Modes now say so. That setting lets the light sensor change the built-in display, and Sync copies the change to every monitor. The notice has a button that opens Displays settings.
