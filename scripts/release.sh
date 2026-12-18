@@ -11,18 +11,21 @@ VERSION="$1"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Resources/Info.plist
 BUILD=$(( $(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Resources/Info.plist) + 1 ))
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" Resources/Info.plist
+echo "==> Building $VERSION (build $BUILD)"
 ./build.sh
 
 SPARKLE_BIN=$(find .xcbuild/SourcePackages/artifacts -type d -path "*Sparkle/bin" | head -1)
 [ -d "$SPARKLE_BIN" ] || { echo "Sparkle tools not found. Build once with Xcode first."; exit 1; }
 
 # The DMG opens a drag-to-Applications window. Sparkle installs updates from the same file.
+echo "==> Making the DMG"
 ./scripts/make-dmg.sh
 rm -rf releases && mkdir releases
 DMG="releases/Umbra-$VERSION.dmg"
 cp "build/Umbra-$VERSION.dmg" "$DMG"
 # In CI the EdDSA key comes from a file; on your Mac it comes from the keychain.
 KEY_ARGS=""; [ -n "$SPARKLE_KEY_FILE" ] && KEY_ARGS="--ed-key-file $SPARKLE_KEY_FILE"
+echo "==> Signing the update and writing appcast.xml"
 "$SPARKLE_BIN/generate_appcast" $KEY_ARGS --download-url-prefix "https://github.com/JordanCampbellDesign/Umbra/releases/download/v$VERSION/" releases
 cp releases/appcast.xml appcast.xml
 
@@ -33,6 +36,7 @@ git push origin main "v$VERSION"
 # Release notes: only this version's section of the changelog.
 NOTES=$(mktemp)
 awk -v v="## $VERSION" '$0==v{on=1;next} /^## /{if(on)exit} on' CHANGELOG.md > "$NOTES"
+echo "==> Publishing the GitHub release"
 gh release create "v$VERSION" "$DMG" --title "Umbra $VERSION" --notes-file "$NOTES"
 
 # Point the Homebrew cask at the new release, if the tap is checked out next to this repo.
