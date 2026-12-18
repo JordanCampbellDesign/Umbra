@@ -44,7 +44,10 @@ jobs:
           security import signing.p12 -k ci.keychain -P "$P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain
           rm signing.p12
+          # Show that the build can find the certificate (names only, no key material).
+          security find-identity -p codesigning
       - name: Build, sign, and publish
+        timeout-minutes: 25
         env:
           GH_TOKEN: ${{ github.token }}
           SPARKLE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
@@ -59,3 +62,8 @@ jobs:
           git -C ../homebrew-tap config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           SPARKLE_KEY_FILE=sparkle.key scripts/release.sh "${{ inputs.version }}"
           rm sparkle.key
+      - name: Show the end of the build log
+        if: always()
+        run: |
+          tail -n 120 .xcbuild.log 2>/dev/null || echo "No .xcbuild.log"
+          ps -axo pid,etime,command | grep -E 'xcodebuild|codesign|security|swift-build|dmgbuild|generate_appcast' | grep -v grep || true
