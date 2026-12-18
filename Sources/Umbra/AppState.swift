@@ -67,6 +67,7 @@ final class AppState: ObservableObject {
         }
         restoreStaleBlackOuts()
         refreshDisplays()
+        scheduleBrightnessReassert()
         CGDisplayRegisterReconfigurationCallback({ _, flags, _ in
             if flags.contains(.beginConfigurationFlag) { return }
             DispatchQueue.main.async { AppState.shared.scheduleReconfigure() }
@@ -77,12 +78,16 @@ final class AppState: ObservableObject {
             self?.refreshDisplays()
             GammaController.shared.reapply()
             self?.displays.forEach { $0.applyAll() }
+            self?.scheduleBrightnessReassert()
             // Work out the adaptive target now and spring to it, so screens don't sit at the old level after wake.
             Engine.shared.tick(force: true)
         }
         // Nothing to adjust while the screens are asleep, so stop the adaptive timers until they wake.
         ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in Engine.shared.suspend() }
-        ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in Engine.shared.restart() }
+        ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Engine.shared.restart()
+            self?.scheduleBrightnessReassert()
+        }
         ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             self?.appActivated(app?.bundleIdentifier)
@@ -127,6 +132,20 @@ final class AppState: ObservableObject {
         GammaController.shared.restoreAll()
         displays.forEach { $0.applyGamma(); $0.applyXDR() }
         scheduleAutoBlackOut()
+        scheduleBrightnessReassert()
+    }
+
+    private var reassertWork: [DispatchWorkItem] = []
+
+    /// Resend brightness to Apple-protocol monitors after launch, wake or a reconnect. A monitor can take a few
+    /// seconds to come up after wake, so try once soon and once more a little later.
+    func scheduleBrightnessReassert() {
+        reassertWork.forEach { $0.cancel() }
+        reassertWork = [1.0, 4.0].map { delay in
+            let w = DispatchWorkItem { [weak self] in self?.displays.forEach { $0.reassertBrightness() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: w)
+            return w
+        }
     }
 
     func refreshDisplays() {
@@ -446,7 +465,7 @@ final class AppState: ObservableObject {
         d.blackedOut = on
         d.blackOutMethod = on ? m : nil
         d.applyGamma()
-        if !on { d.applyAll() }
+        if !on { d.applyAll(); d.reassertBrightness() }
         var saved = Set(settings.blackedOut)
         if on { saved.insert(d.id) } else { saved.remove(d.id) }
         settings.blackedOut = Array(saved)
