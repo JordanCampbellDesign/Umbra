@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.7
 
 - LG UltraFine and other Apple-protocol monitors: a monitor that wakes with its screen black now turns back on. Before, macOS could still report the old brightness while the backlight was off, and Umbra sent that same value again, which changed nothing. Umbra now steps the brightness by 1% and back after launch, wake, screen wake, reconnect and BlackOut restore, so macOS sends a real update to the monitor.
 
