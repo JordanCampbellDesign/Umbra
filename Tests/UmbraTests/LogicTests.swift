@@ -107,3 +107,14 @@ final class IgnoredWriteTests: XCTestCase {
         XCTAssertEqual(DDC.writeTookEffect(sent: 100, reply: (140, 255)), false)
     }
 }
+
+final class BrightnessNudgeTests: XCTestCase {
+    func testNudgeStaysInRangeAndDiffers() {
+        for t: Float in [0, 0.2, 0.5, 0.99, 1] {
+            let n = Display.nudge(t)
+            XCTAssertNotEqual(n, t)
+            XCTAssertTrue((0...1).contains(n), "\(t) -> \(n)")
+            XCTAssertEqual(abs(n - t), 0.01, accuracy: 0.0001)
+        }
+    }
+}

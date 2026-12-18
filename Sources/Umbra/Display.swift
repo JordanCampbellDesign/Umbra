@@ -246,6 +246,24 @@ final class Display: ObservableObject, Identifiable {
         }
     }
 
+    /// Some Apple-protocol monitors (seen on an LG UltraFine 5K) wake with the backlight off while macOS still
+    /// reports the old brightness. Sending the same value again changes nothing, so macOS never tells the monitor.
+    /// Step to a nearby value first, then to the real one, so macOS sends a real update.
+    func reassertBrightness() {
+        guard method == .appleNative, !isBuiltin, !config.xdr, !blackedOut else { return }
+        let target = Float(toHardware(config.brightness, .brightness) / 100)
+        Private.setBrightness(id, Display.nudge(target))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self, self.method == .appleNative, !self.config.xdr, !self.blackedOut else { return }
+            Private.setBrightness(self.id, Float(self.toHardware(self.config.brightness, .brightness) / 100))
+        }
+    }
+
+    /// A brightness 1% away from the target, inside 0...1.
+    static func nudge(_ target: Float) -> Float {
+        target >= 0.5 ? target - 0.01 : target + 0.01
+    }
+
     func applyGamma() {
         var s = GammaController.State()
         if method == .gamma { s.factor = 0.12 + 0.88 * toHardware(config.brightness, .brightness) / 100 }
