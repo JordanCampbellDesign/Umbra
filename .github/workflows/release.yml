@@ -28,6 +28,13 @@ jobs:
         run: |
           brew install xcodegen
           python3 -m venv .venv-dmg && .venv-dmg/bin/pip install -q dmgbuild
+      - name: Fetch Swift packages
+        # Fetch Sparkle before the signing keychain exists. With that keychain in place, this step waited
+        # forever right after "Checking out 2.10.0 of package 'Sparkle'".
+        timeout-minutes: 10
+        run: |
+          xcodegen generate --quiet
+          xcodebuild -resolvePackageDependencies -project Umbra.xcodeproj -scheme Umbra -derivedDataPath .xcbuild
       - name: Import the signing certificate
         env:
           P12: ${{ secrets.SIGNING_P12_BASE64 }}
@@ -35,7 +42,6 @@ jobs:
         run: |
           echo "$P12" | base64 --decode > signing.p12
           security create-keychain -p ci ci.keychain
-          security default-keychain -s ci.keychain
           security unlock-keychain -p ci ci.keychain
           # New keychains lock after 5 minutes. The build signs after that, and a locked keychain
           # makes codesign wait for a password that no one can type.
