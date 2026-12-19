@@ -3,13 +3,13 @@
     <channel>
         <title>Umbra</title>
         <item>
-            <title>1.0.6</title>
-            <pubDate>Mon, 19 Oct 2026 19:30:36 -0400</pubDate>
-            <sparkle:version>8</sparkle:version>
-            <sparkle:shortVersionString>1.0.6</sparkle:shortVersionString>
+            <title>1.0.7</title>
+            <pubDate>Sat, 19 Dec 2026 00:07:56 +0000</pubDate>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>1.0.7</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/JordanCampbellDesign/Umbra/releases/download/v1.0.6/Umbra-1.0.6.dmg" length="1083886" type="application/octet-stream" sparkle:edSignature="iyDItdxAxfD+5uRr9qApb46VhlxXmAexleZoUf6uZ9vYzR9ZpIfmpXJq1GYEixCO8oa2lw+3D3qf/33BkLlMDg=="/>
+            <enclosure url="https://github.com/JordanCampbellDesign/Umbra/releases/download/v1.0.7/Umbra-1.0.7.dmg" length="1034240" type="application/octet-stream" sparkle:edSignature="SMCVmXW03JP0bfcjV8tCJTkyPtRod2FKCyHklFkaY1JYHe5cNk/D/wXx+5H61oWzdyk9Qx+gfsovxUgEJmEwCQ=="/>
         </item>
     </channel>
 </rss>
